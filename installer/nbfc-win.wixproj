@@ -1,0 +1,45 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+
+  <!--
+    Builds the nbfc-win MSI. Not part of FanControl.slnx (it publishes every app first, which is slow).
+
+      dotnet build installer\nbfc-win.wixproj -c Release
+
+    Output: installer\bin\Release\nbfc-win-<version>-x64.msi
+    WiX 5 is used deliberately: it is MS-RL licensed; WiX 6+ adds the Open Source Maintenance Fee EULA.
+  -->
+
+  <PropertyGroup>
+    <OutputName>nbfc-win-$(Version)-x64</OutputName>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <PublishRoot>$(MSBuildThisFileDirectory)obj\publish\$(Configuration)\</PublishRoot>
+    <!-- Suppressed ICEs (all checked, all false alarms here):
+         ICE43/ICE57: they assume Start menu shortcuts are per-user; in this per-machine package ProgramMenuFolder
+           is the all-users Start menu, so the shortcuts correctly live in the per-machine exe components.
+         ICE61: expected with AllowSameVersionUpgrades (a rebuilt MSI of the same version replaces the old one). -->
+    <SuppressIces>ICE43;ICE57;ICE61</SuppressIces>
+    <DefineConstants>ProductVersion=$(Version);PublishDir=$(PublishRoot);RepoRoot=$(MSBuildThisFileDirectory)..\</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="WixToolset.Util.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.UI.wixext" Version="5.0.2" />
+    <PackageReference Include="WixToolset.Netfx.wixext" Version="5.0.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Everything that goes into the install folder. Framework-dependent: needs the .NET 10 Desktop Runtime (x64),
+         checked by the MSI. -->
+    <AppProject Include="..\src\FanControl.Service\FanControl.Service.csproj" />
+    <AppProject Include="..\src\FanControl.Tray\FanControl.Tray.csproj" />
+    <AppProject Include="..\src\FanControl.Cli\FanControl.Cli.csproj" />
+    <AppProject Include="..\src\FanControl.Probe\FanControl.Probe.csproj" />
+  </ItemGroup>
+
+  <Target Name="PublishApps" BeforeTargets="BeforeBuild" Condition="'$(SkipPublish)' != 'true'">
+    <RemoveDir Directories="$(PublishRoot)" />
+    <!-- Framework-dependent (a RID no longer implies self-contained). -->
+    <Exec Command="dotnet publish &quot;%(AppProject.FullPath)&quot; -c $(Configuration) -r win-x64 -o &quot;$(PublishRoot.TrimEnd('\'))&quot; --nologo -v quiet" />
+  </Target>
+
+</Project>

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- UI logic without UI, used by the tray window and unit-tested. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <!-- Keep it reflection-free (trim/AOT analyzers on). -->
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="FanControl.Presentation.Tests" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\FanControl.Ipc\FanControl.Ipc.csproj" />
+    <ProjectReference Include="..\FanControl.Core\FanControl.Core.csproj" />
+  </ItemGroup>
+
+</Project>

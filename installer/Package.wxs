@@ -1,0 +1,141 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs"
+     xmlns:ui="http://wixtoolset.org/schemas/v4/wxs/ui"
+     xmlns:util="http://wixtoolset.org/schemas/v4/wxs/util"
+     xmlns:netfx="http://wixtoolset.org/schemas/v4/wxs/netfx">
+
+  <!-- Keep UpgradeCode forever: it is what lets a newer MSI replace an older one. -->
+  <Package Name="nbfc-win" Manufacturer="nbfc-win contributors" Version="$(ProductVersion)"
+           UpgradeCode="{E2B38F69-A6D7-4D44-8A07-C038F1C72FEA}" Scope="perMachine" Compressed="yes">
+
+    <!-- Same-version upgrades too, so a rebuilt MSI can be installed over the previous build. -->
+    <MajorUpgrade AllowSameVersionUpgrades="yes" DowngradeErrorMessage="A newer version of nbfc-win is already installed." />
+    <MediaTemplate EmbedCab="yes" CompressionLevel="high" />
+
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/saddexed/nbfc-win" />
+
+    <!-- PawnIO (the signed EC driver) is required; the service loads PawnIOLib.dll from its install folder. -->
+    <Property Id="PAWNIO_DIR">
+      <RegistrySearch Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO"
+                      Name="InstallLocation" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR PAWNIO_DIR"
+            Message="nbfc-win needs the PawnIO driver. Install it from https://pawnio.eu/ and then run this installer again." />
+
+    <!-- The apps are framework-dependent: .NET 10 Desktop Runtime (x64), any 10.x patch. 0 = compatible. -->
+    <netfx:DotNetCompatibilityCheck Property="DOTNET_DESKTOP_CHECK" RuntimeType="desktop" Platform="x64"
+                                    Version="10.0.0" RollForward="latestPatch" />
+    <Launch Condition="Installed OR DOTNET_DESKTOP_CHECK = &quot;0&quot;"
+            Message="nbfc-win needs the .NET 10 Desktop Runtime (x64). Get it from https://dotnet.microsoft.com/download/dotnet/10.0 and run this installer again." />
+
+    <!-- A service left by scripts\Install.ps1 would make ServiceInstall fail. An older MSI's service is fine
+         (WIX_UPGRADE_DETECTED: FindRelatedProducts runs before LaunchConditions). -->
+    <Property Id="NBFCWIN_SERVICE">
+      <RegistrySearch Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\nbfc-win"
+                      Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
+    <Launch Condition="Installed OR WIX_UPGRADE_DETECTED OR NOT NBFCWIN_SERVICE"
+            Message="nbfc-win is already installed by scripts\Install.ps1. Run scripts\Uninstall.ps1 first, then this installer." />
+
+    <!-- NBFC: stopped and disabled on install (only one program may drive the fans), re-enabled on uninstall.
+         Set KEEPNBFC=1 on the msiexec command line to leave it alone. -->
+    <Property Id="NBFC_SERVICE">
+      <RegistrySearch Root="HKLM" Key="SYSTEM\CurrentControlSet\Services\NbfcService"
+                      Name="ImagePath" Type="raw" Bitness="always64" />
+    </Property>
+
+    <StandardDirectory Id="ProgramFiles64Folder">
+      <Directory Id="INSTALLFOLDER" Name="nbfc-win" />
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <Feature Id="Main" Title="nbfc-win" AllowAbsent="no">
+      <ComponentGroupRef Id="AppFiles" />
+      <ComponentRef Id="ServiceExe" />
+      <ComponentRef Id="TrayExe" />
+    </Feature>
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <!-- Everything published, apart from the executables authored below. -->
+      <Files Include="$(PublishDir)**">
+        <Exclude Files="$(PublishDir)NbfcWinService.exe" />
+        <Exclude Files="$(PublishDir)NbfcWinTray.exe" />
+        <Exclude Files="$(PublishDir)**.pdb" />
+      </Files>
+    </ComponentGroup>
+
+    <Component Id="ServiceExe" Directory="INSTALLFOLDER">
+      <File Id="NbfcWinServiceExe" Source="$(PublishDir)NbfcWinService.exe" KeyPath="yes" />
+      <ServiceInstall Name="nbfc-win" DisplayName="nbfc-win"
+                      Description="Notebook fan control (NBFC-compatible configs, PawnIO EC access)."
+                      Type="ownProcess" Start="auto" ErrorControl="normal" Account="LocalSystem" Vital="yes">
+        <!-- Restart 5 s after a failure (counter resets daily). "Also on a non-zero exit code" is
+             sc.exe failureflag below: util:ServiceConfig can't set it, and MSI's own ServiceConfig is unreliable. -->
+        <util:ServiceConfig FirstFailureActionType="restart" SecondFailureActionType="restart"
+                            ThirdFailureActionType="restart" RestartServiceDelayInSeconds="5" ResetPeriodInDays="1" />
+      </ServiceInstall>
+      <!-- Stopping our service hands the fans back to the BIOS. -->
+      <ServiceControl Id="ControlNbfcWin" Name="nbfc-win" Start="install" Stop="both" Remove="uninstall" Wait="yes" />
+      <ServiceControl Id="StopNbfc" Name="NbfcService" Stop="install" Wait="yes" />
+    </Component>
+
+    <Component Id="TrayExe" Directory="INSTALLFOLDER">
+      <!-- The tray holds the window too: Start menu "nbfc-win" opens it (a second launch brings the running one up). -->
+      <File Id="NbfcWinTrayExe" Source="$(PublishDir)NbfcWinTray.exe" KeyPath="yes">
+        <Shortcut Id="TrayShortcut" Directory="ProgramMenuFolder" Name="nbfc-win" Advertise="no"
+                  WorkingDirectory="INSTALLFOLDER" Description="Notebook fan control" />
+      </File>
+      <!-- Tray autostart for every user (the installer runs elevated, so HKCU would be the admin's profile).
+           The "tray" flag starts it in the notification area without opening the window. -->
+      <RegistryValue Root="HKLM" Key="SOFTWARE\Microsoft\Windows\CurrentVersion\Run" Name="NbfcWinTray"
+                     Type="string" Value="&quot;[#NbfcWinTrayExe]&quot; --tray" />
+    </Component>
+
+    <!-- Close a running tray app so its files can be replaced or removed without a reboot. -->
+    <util:CloseApplication Id="CloseTray" Target="NbfcWinTray.exe" CloseMessage="yes" TerminateProcess="0" RebootPrompt="no" />
+
+    <SetProperty Id="SetFailureFlag" Sequence="execute" Before="SetFailureFlag"
+                 Value="&quot;[System64Folder]sc.exe&quot; failureflag nbfc-win 1" />
+    <CustomAction Id="SetFailureFlag" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <!-- NBFC start type: sc.exe through WixQuietExec (deferred, as SYSTEM). Failures are ignored. -->
+    <SetProperty Id="DisableNbfc" Sequence="execute" Before="DisableNbfc"
+                 Value="&quot;[System64Folder]sc.exe&quot; config NbfcService start= disabled" />
+    <CustomAction Id="DisableNbfc" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <SetProperty Id="EnableNbfc" Sequence="execute" Before="EnableNbfc"
+                 Value="&quot;[System64Folder]sc.exe&quot; config NbfcService start= auto" />
+    <CustomAction Id="EnableNbfc" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <SetProperty Id="StartNbfc" Sequence="execute" Before="StartNbfc"
+                 Value="&quot;[System64Folder]sc.exe&quot; start NbfcService" />
+    <CustomAction Id="StartNbfc" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
+                  Execute="deferred" Impersonate="no" Return="ignore" />
+
+    <InstallExecuteSequence>
+      <Custom Action="SetFailureFlag" After="InstallServices" Condition="NOT (REMOVE~=&quot;ALL&quot;)" />
+      <Custom Action="DisableNbfc" After="StopServices"
+              Condition="NBFC_SERVICE AND NOT KEEPNBFC AND NOT (REMOVE~=&quot;ALL&quot;)" />
+      <!-- Not during a major upgrade: the new version takes over straight away. -->
+      <Custom Action="EnableNbfc" After="DeleteServices"
+              Condition="NBFC_SERVICE AND NOT KEEPNBFC AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+      <Custom Action="StartNbfc" After="EnableNbfc"
+              Condition="NBFC_SERVICE AND NOT KEEPNBFC AND REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
+
+    <!-- UI: welcome + licence, progress, finish with "Start the tray app" (runs as the user, not elevated). -->
+    <ui:WixUI Id="WixUI_Minimal" />
+    <WixVariable Id="WixUILicenseRtf" Value="$(RepoRoot)installer\License.rtf" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOXTEXT" Value="Start the nbfc-win tray app" />
+    <Property Id="WIXUI_EXITDIALOGOPTIONALCHECKBOX" Value="1" />
+    <Property Id="WixShellExecTarget" Value="[#NbfcWinTrayExe]" />
+    <CustomAction Id="LaunchTray" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixShellExec" Impersonate="yes" />
+    <UI>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="DoAction" Value="LaunchTray"
+               Condition="WIXUI_EXITDIALOGOPTIONALCHECKBOX = 1 AND NOT Installed" />
+    </UI>
+
+  </Package>
+</Wix>

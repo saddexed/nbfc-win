@@ -1,0 +1,14 @@
+<Project>
+
+  <!-- Shared metadata for every project (shows in the exe's Properties > Details). -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Product>nbfc-win</Product>
+    <Company>nbfc-win contributors</Company>
+    <Copyright>nbfc-win contributors. GPL-3.0-or-later.</Copyright>
+    <Description>Notebook fan control for Windows (NBFC-compatible configs, PawnIO EC access).</Description>
+    <!-- English only: don't ship the framework's satellite resource folders (cs, de, fr, ...). -->
+    <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+</Project>

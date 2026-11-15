@@ -1,0 +1,18 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/FanControl.Cli/FanControl.Cli.csproj" />
+    <Project Path="src/FanControl.Core/FanControl.Core.csproj" />
+    <Project Path="src/FanControl.Hardware/FanControl.Hardware.csproj" />
+    <Project Path="src/FanControl.Ipc/FanControl.Ipc.csproj" />
+    <Project Path="src/FanControl.Presentation/FanControl.Presentation.csproj" />
+    <Project Path="src/FanControl.Probe/FanControl.Probe.csproj" />
+    <Project Path="src/FanControl.Service/FanControl.Service.csproj" />
+    <Project Path="src/FanControl.Tray/FanControl.Tray.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/FanControl.Core.Tests/FanControl.Core.Tests.csproj" />
+    <Project Path="tests/FanControl.Hardware.Tests/FanControl.Hardware.Tests.csproj" />
+    <Project Path="tests/FanControl.Presentation.Tests/FanControl.Presentation.Tests.csproj" />
+    <Project Path="tests/FanControl.Service.Tests/FanControl.Service.Tests.csproj" />
+  </Folder>
+</Solution>
