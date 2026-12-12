@@ -293,14 +293,15 @@ public class FanControlEngineTests
     }
 
     [Fact]
-    public void Reinitialize_ReappliesInitWrites()
+    public void RestartAfterStop_ReappliesInitWrites()
     {
         var ec = new FakeEmbeddedController();
         var engine = new FanControlEngine(ConfigWithRegisterWrites(), ec, new FakeTemperature(), new PassThroughFilter());
         engine.Start(readOnly: false);
+        engine.Stop();
         ec.Registers[10] = 0;
 
-        engine.Reinitialize();
+        engine.Start(readOnly: false);
 
         Assert.Equal(0x0F, ec.Registers[10]);
     }
@@ -324,7 +325,6 @@ public class FanControlEngineTests
         engine.Tick();
         engine.SetReadOnly(true);
         engine.SetReadOnly(false);
-        engine.Reinitialize();
         engine.Stop();
 
         Assert.Equal(0, ec.LockDepth);

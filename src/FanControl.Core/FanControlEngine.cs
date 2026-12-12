@@ -169,18 +169,6 @@ public sealed class FanControlEngine
 
     public float GetRequestedSpeed(int fanIndex) => Volatile.Read(ref _requestedSpeeds[fanIndex]);
 
-    /// <summary>Re-applies initialization writes; call after resume from sleep (the EC may have reset).</summary>
-    public void Reinitialize()
-    {
-        lock (_sync)
-        {
-            if (!_started || _readOnly)
-                return;
-            using (_ec.AcquireLock(EcLockTimeout))
-                ApplyRegisterWriteConfigurations(initializing: true);
-        }
-    }
-
     /// <summary>One control-loop iteration. EC errors propagate to the caller.</summary>
     public void Tick()
     {
