@@ -89,8 +89,8 @@ public class EmbeddedControllerTests
         fake.Registers[5] = 7;
         var ec = new EmbeddedController(fake, new CountingLock(), statusTimeout: TimeSpan.FromMilliseconds(100));
 
-        // Unstick the EC after the first attempt (100 ms) times out but well before all three do.
-        using var timer = new Timer(_ => fake.Stuck = false, null, 130, Timeout.Infinite);
+        // After the first attempt (100 ms) times out, well before all five do.
+        fake.UnstickAfter(TimeSpan.FromMilliseconds(150));
 
         Assert.Equal(7, ec.ReadByte(5));
     }

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using FanControl.Hardware;
 
 namespace FanControl.Hardware.Tests;
@@ -17,9 +18,18 @@ internal sealed class FakeEc : IEcPortIo
     public int BusyStatusReads { get; init; } = 2;
 
     private volatile bool _stuck;
+    private long _unstickAt = long.MaxValue;
 
-    /// <summary>While true, the EC reports IBF busy forever (simulates a hung EC).</summary>
-    public bool Stuck { get => _stuck; set => _stuck = value; }
+    /// <summary>While true, the EC reports IBF busy (simulates a hung EC), until <see cref="UnstickAfter"/>'s deadline.</summary>
+    public bool Stuck
+    {
+        get => _stuck && Stopwatch.GetTimestamp() < Volatile.Read(ref _unstickAt);
+        set => _stuck = value;
+    }
+
+    // Checked on the caller's thread: a timer callback can be delayed past every retry on a busy CI runner.
+    public void UnstickAfter(TimeSpan delay) =>
+        Volatile.Write(ref _unstickAt, Stopwatch.GetTimestamp() + (long)(delay.TotalSeconds * Stopwatch.Frequency));
 
     private State _state;
     private int _busyRemaining;
