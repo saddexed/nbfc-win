@@ -41,6 +41,11 @@ The original motivation was NBFC's buggy GUI (notifications that don't go away u
 - **Git:** public repo at https://github.com/saddexed/nbfc-win (`main`; first preview tagged
   `v0.1.0-preview.1`). Commit and push only when the user asks. No AI attribution (no `Co-Authored-By`)
   in commits, tags, PRs or release notes (user's call, 2026-11-20).
+- **CI and releases** (`.github/workflows/ci.yml`): every push and PR to `main` builds and tests on `windows-latest`.
+  Pushing a `v<Version>` tag (prerelease if it has a suffix, e.g. `v0.1.0-preview.2`) also builds the MSI and publishes
+  the GitHub release (creates it with generated notes, or replaces the MSI on an existing one). The tag must match
+  `Version` in `Directory.Build.props`. Release through the workflow only, never by building and uploading locally
+  (user's call, 2026-12-12).
 - The user decides UX. For example, they chose "click to add a point, right-click to remove" for the curve
   editor, and Afterburner semantics for ramping.
 - **UI copy: labels, not explanations.** No description lines under self-explanatory settings, no tooltips
